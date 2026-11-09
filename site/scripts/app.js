@@ -1,0 +1,37 @@
+let inited = false;
+
+const body = document.querySelector("body");
+
+function freq(n) {
+    return Math.pow(Math.pow(2,1/12),n-49)*440
+}
+
+function init() {
+    if (inited) return;
+    const audioCtx = new window.AudioContext();
+    const oscillator = audioCtx.createOscillator();
+    const gain = audioCtx.createGain();
+    oscillator.type = "sin";
+    oscillator.connect(gain);
+    gain.connect(audioCtx.destination);
+    
+    oscillator.start(0);
+    console.log("done");
+    inited = true;
+    body.onmousemove = (e) => {
+        oscillator.frequency.value = freq(20)+e.x;
+        gain.gain.value = (body.clientHeight-e.y)/body.clientHeight;
+    };
+    for (let n = 20; n < 88; n++) {
+        let div = document.createElement('div');
+        let label = document.createElement('p');
+        label.innerText = Math.round(freq(n));
+        label.style = `margin-top: ${n*10}px`
+        div.appendChild(label);
+        div.style = `position: absolute; margin-left: ${freq(n)-freq(20)}px; width: 100%; height: 100%;background-color:rgb(${((n+8)/12*255)%255},0,0);`;
+        body.appendChild(div);
+    }   
+}
+
+window.addEventListener("keydown", init);
+window.addEventListener("click", init);
