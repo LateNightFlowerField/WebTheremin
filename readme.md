@@ -17,4 +17,4 @@ A digital theremin played using a pitch antenna and a volume antenna. Users conn
 - [ ] JS Theremin (Using Web Audio API)
 - [ ] HTML Page
 - [ ] Antenna Read + Transmit code
-- [ ] OLED (For display QR code to connect to Wi-Fi + Website)
+- [ ] OLED (For displaying QR code to connect to Wi-Fi + Website)
