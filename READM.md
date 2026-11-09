@@ -9,7 +9,7 @@ A digital theremin played using a pitch antenna and a volume antenna. Users conn
 - [ ] 3d Printed/Lasercut Case
 - [ ] OLED
 #### Stretch
-- [ ] Potentiameters w/ Knobs
+- [ ] Potentiometers w/ Knobs
 
 ## Software
 - [ ] Wi-Fi AP
