@@ -22,7 +22,7 @@ function init() {
     oscillator.start(0);
     body.onmousemove = (e) => {
         // oscillator.frequency.value = freq(Math.floor((note(freq(20)+e.x))));
-        oscillator.frequency.value = freq(20) + e.x;
+        // oscillator.frequency.value = freq(20) + e.x;
         gain.gain.value = (body.clientHeight - e.y) / body.clientHeight;
     };
     // Draw note boundaries 
@@ -35,6 +35,13 @@ function init() {
         div.style = `position: absolute; margin-left: ${freq(n) - freq(20)}px; width: 100%; height: 100%;background-color:rgb(${((n + 8) / 12 * 255) % 255},0,0);`;
         body.appendChild(div);
     }
+    // Create WebSocket connection.
+    const socket = new WebSocket("ws://192.168.4.1:81");
+
+    // Connection opened
+    socket.addEventListener("message", (event) => {
+        oscillator.frequency.value = freq(20) + parseInt(event.data);
+    });
 }
 window.addEventListener("keydown", init);
 window.addEventListener("click", init);
