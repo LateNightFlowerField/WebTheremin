@@ -152,8 +152,8 @@ function init() {
 
     // Connection opened
     socket.addEventListener("message", (event) => {
-        x = parseInt(event.data)
-        oscillator.frequency.value = freq(30+Math.floor(x/150));
+        x = Math.trunc(parseInt(event.data)/30)-170
+        oscillator.frequency.value = freq(30+Math.floor(x/120));
         ctx.clearRect(0, 0, canvas.width, canvas.height);
         // ctx.fillRect((x/(4096/canvas.width))-5,y-5,10,10);
         orb.moveTo(x/(4096/canvas.width),y);

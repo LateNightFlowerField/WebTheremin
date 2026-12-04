@@ -1,7 +1,75 @@
+#include <Arduino.h>
 #include <WiFi.h>
 #include <WebServer.h>
 #include <ArduinoWebsockets.h>
 using namespace websockets;
+
+
+#include "driver/pcnt.h"
+
+const gpio_num_t   INPUT_PIN  = GPIO_NUM_4;
+const pcnt_unit_t  UNIT       = PCNT_UNIT_0;
+const int16_t      COUNT_LIMIT = 20000;     // counter wraps here;
+const uint32_t     GATE_MS    = 100;        // measurement window
+
+volatile int32_t overflowCount = 0;
+
+static void IRAM_ATTR onOverflow(void *arg) {
+  overflowCount++;
+}
+
+void setupCounter() {
+  pcnt_config_t cfg = {};
+  cfg.pulse_gpio_num = INPUT_PIN;
+  cfg.ctrl_gpio_num  = PCNT_PIN_NOT_USED;
+  cfg.channel        = PCNT_CHANNEL_0;
+  cfg.unit           = UNIT;
+  cfg.pos_mode       = PCNT_COUNT_INC;   // count rising edges
+  cfg.neg_mode       = PCNT_COUNT_DIS;   // ignore falling edges5a
+  cfg.lctrl_mode     = PCNT_MODE_KEEP;
+  cfg.hctrl_mode     = PCNT_MODE_KEEP;
+  cfg.counter_h_lim  = COUNT_LIMIT;
+  cfg.counter_l_lim  = 0;
+  pcnt_unit_config(&cfg);
+
+  pcnt_set_filter_value(UNIT, 100);    // ignore glitches of certain size
+  pcnt_filter_enable(UNIT);
+
+  pcnt_event_enable(UNIT, PCNT_EVT_H_LIM);
+  pcnt_isr_service_install(0);
+  pcnt_isr_handler_add(UNIT, onOverflow, nullptr);
+
+  pcnt_counter_pause(UNIT);
+  pcnt_counter_clear(UNIT);
+}
+
+// void setup() {
+//   Serial.begin(9600);
+//   setupCounter();
+// }
+
+// void loop() {
+//   overflowCount = 0;
+//   pcnt_counter_clear(UNIT);
+
+//   uint32_t t0 = micros();
+//   pcnt_counter_resume(UNIT);
+//   delay(GATE_MS);
+//   pcnt_counter_pause(UNIT);
+//   uint32_t elapsed = micros() - t0;
+
+//   int16_t count = 0;
+//   pcnt_get_counter_value(UNIT, &count);
+
+//   uint64_t pulses = (uint64_t)overflowCount * COUNT_LIMIT + count;
+//   uint32_t freqHz = (uint32_t)(pulses * 1000000ULL / elapsed);
+
+//   Serial.println(freqHz);
+// }
+
+
+
+
 
 WebServer server(80);
 WebsocketsServer wserver;
@@ -21,7 +89,7 @@ const char index_html[] PROGMEM = R"rawliteral(
     <link rel="icon" type="image/svg+xml" href="./favicon.svg" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <title>WebTheremin</title>
-    <script type="module" crossorigin>(function(){let e=document.createElement(`link`).relList;if(e&&e.supports&&e.supports(`modulepreload`))return;for(let e of document.querySelectorAll(`link[rel="modulepreload"]`))n(e);new MutationObserver(e=>{for(let t of e)if(t.type===`childList`)for(let e of t.addedNodes)e.tagName===`LINK`&&e.rel===`modulepreload`&&n(e)}).observe(document,{childList:!0,subtree:!0});function t(e){let t={};return e.integrity&&(t.integrity=e.integrity),e.referrerPolicy&&(t.referrerPolicy=e.referrerPolicy),t.credentials=e.crossOrigin===`use-credentials`?`include`:e.crossOrigin===`anonymous`?`omit`:`same-origin`,t}function n(e){if(e.ep)return;e.ep=!0;let n=t(e);fetch(e.href,n)}})();var e=document.querySelector(`body`),t=document.getElementById(`canvas`),n=t.getContext(`2d`),r=0,i=0;function a(e){return(2**(1/12))**(e-49)*440}function o(e,n,r,i=18){let a=n,o=r,s=n,c=r,l=0,u=!1,d=.12;function f(t,n){let r=performance.now()/1e3,a=i*(1+Math.sin(r*2.4)*.06);e.save();let o=e.createRadialGradient(t,n,a*.25,t,n,a*2.2);o.addColorStop(0,`rgba(100, 210, 255, 0.35)`),o.addColorStop(1,`rgba(60, 120, 255, 0)`),e.fillStyle=o,e.beginPath(),e.arc(t,n,a*2.2,0,Math.PI*2),e.fill();let s=e.createRadialGradient(t-a*.35,n-a*.4,a*.08,t,n,a);s.addColorStop(0,`#f4ffff`),s.addColorStop(.22,`#9cecff`),s.addColorStop(.65,`#398ee8`),s.addColorStop(1,`#172c9b`),e.fillStyle=s,e.beginPath(),e.arc(t,n,a,0,Math.PI*2),e.fill();let c=e.createRadialGradient(t-a*.35,n-a*.42,0,t-a*.35,n-a*.42,a*.55);c.addColorStop(0,`rgba(255, 255, 255, 0.9)`),c.addColorStop(1,`rgba(255, 255, 255, 0)`),e.globalAlpha=.75,e.fillStyle=c,e.beginPath(),e.ellipse(t-a*.25,n-a*.32,a*.34,a*.18,-Math.PI/4,0,Math.PI*2),e.fill(),e.restore()}function p(){u||(a+=(s-a)*d,o+=(c-o)*d,e.clearRect(0,0,t.width,t.height),f(a,o),l=requestAnimationFrame(p))}return l=requestAnimationFrame(p),{moveTo(e,t){s=e,c=t},stop(){u=!0,cancelAnimationFrame(l)}}}function s(){if(!e)return;let s=new window.AudioContext,c=s.createOscillator(),l=s.createGain(),u=o(n,120,80,16);c.type=`sine`,c.detune.value=100,c.connect(l),l.connect(s.destination),c.start(0),e.onmousemove=a=>{i=a.y,l.gain.value=(e.clientHeight-i)/e.clientHeight,n.clearRect(0,0,t.width,t.height),u.moveTo(r/(4096/t.width),i)},new WebSocket(`ws://192.168.4.1:81`).addEventListener(`message`,e=>{r=parseInt(e.data),c.frequency.value=a(30+Math.floor(r/150)),n.clearRect(0,0,t.width,t.height),u.moveTo(r/(4096/t.width),i)})}window.addEventListener(`keydown`,s),window.addEventListener(`click`,s),t.width=window.innerWidth,t.height=window.innerHeight;</script>
+    <script type="module" crossorigin>(function(){let e=document.createElement(`link`).relList;if(e&&e.supports&&e.supports(`modulepreload`))return;for(let e of document.querySelectorAll(`link[rel="modulepreload"]`))n(e);new MutationObserver(e=>{for(let t of e)if(t.type===`childList`)for(let e of t.addedNodes)e.tagName===`LINK`&&e.rel===`modulepreload`&&n(e)}).observe(document,{childList:!0,subtree:!0});function t(e){let t={};return e.integrity&&(t.integrity=e.integrity),e.referrerPolicy&&(t.referrerPolicy=e.referrerPolicy),t.credentials=e.crossOrigin===`use-credentials`?`include`:e.crossOrigin===`anonymous`?`omit`:`same-origin`,t}function n(e){if(e.ep)return;e.ep=!0;let n=t(e);fetch(e.href,n)}})();var e=document.querySelector(`body`),t=document.getElementById(`canvas`),n=t.getContext(`2d`),r=0,i=0;function a(e){return(2**(1/12))**(e-49)*440}function o(e,n,r,i=18){let a=n,o=r,s=n,c=r,l=0,u=!1,d=.12;function f(t,n){let r=performance.now()/1e3,a=i*(1+Math.sin(r*2.4)*.06);e.save();let o=e.createRadialGradient(t,n,a*.25,t,n,a*2.2);o.addColorStop(0,`rgba(100, 210, 255, 0.35)`),o.addColorStop(1,`rgba(60, 120, 255, 0)`),e.fillStyle=o,e.beginPath(),e.arc(t,n,a*2.2,0,Math.PI*2),e.fill();let s=e.createRadialGradient(t-a*.35,n-a*.4,a*.08,t,n,a);s.addColorStop(0,`#f4ffff`),s.addColorStop(.22,`#9cecff`),s.addColorStop(.65,`#398ee8`),s.addColorStop(1,`#172c9b`),e.fillStyle=s,e.beginPath(),e.arc(t,n,a,0,Math.PI*2),e.fill();let c=e.createRadialGradient(t-a*.35,n-a*.42,0,t-a*.35,n-a*.42,a*.55);c.addColorStop(0,`rgba(255, 255, 255, 0.9)`),c.addColorStop(1,`rgba(255, 255, 255, 0)`),e.globalAlpha=.75,e.fillStyle=c,e.beginPath(),e.ellipse(t-a*.25,n-a*.32,a*.34,a*.18,-Math.PI/4,0,Math.PI*2),e.fill(),e.restore()}function p(){u||(a+=(s-a)*d,o+=(c-o)*d,e.clearRect(0,0,t.width,t.height),f(a,o),l=requestAnimationFrame(p))}return l=requestAnimationFrame(p),{moveTo(e,t){s=e,c=t},stop(){u=!0,cancelAnimationFrame(l)}}}function s(){window.removeEventListener(`keydown`,s),window.removeEventListener(`click`,s);let c=new window.AudioContext,l=c.createOscillator(),u=c.createGain(),d=o(n,120,80,16);l.type=`sine`,l.detune.value=100,l.connect(u),u.connect(c.destination),l.start(0),e.onmousemove=a=>{i=a.y,u.gain.value=(e.clientHeight-i)/e.clientHeight,n.clearRect(0,0,t.width,t.height),d.moveTo(r/(4096/t.width),i)},new WebSocket(`ws://192.168.4.1:81`).addEventListener(`message`,e=>{r=Math.trunc(parseInt(e.data)/30)-170,l.frequency.value=a(30+Math.floor(r/120)),n.clearRect(0,0,t.width,t.height),d.moveTo(r/(4096/t.width),i)})}window.addEventListener(`keydown`,s),window.addEventListener(`click`,s),t.width=window.innerWidth,t.height=window.innerHeight;</script>
     <style rel="stylesheet" crossorigin>*{margin:0;padding:0}body,html{height:100%;overflow:hidden}#canvas{width:100%;height:100%;display:block;position:absolute;top:0;left:0}
 /*$vite$:1*/</style>
   </head>
@@ -30,6 +98,8 @@ const char index_html[] PROGMEM = R"rawliteral(
     <canvas id="canvas" width="1vw" height="1vh" style="aspect-ratio: unset;"></canvas>
   </body>
 </html>
+
+
 )rawliteral";
 
 void handleRoot() {
@@ -57,7 +127,7 @@ void setup() {
   Serial.print("Is server live? ");
   Serial.println(wserver.available());
 
-  pinMode(A0, INPUT);
+  setupCounter();
 }
 
 void loop() {
@@ -69,11 +139,24 @@ void loop() {
     allClients.push_back(client);
   }
   auto x = analogRead(A0);
-  for(auto& client : allClients) {
-    client.send(String(x));
-  }
   Serial.print(".");
-  delay(2); // small yield to prevent watchdog resets
+  overflowCount = 0;
+  pcnt_counter_clear(UNIT);
+
+  uint32_t t0 = micros();
+  pcnt_counter_resume(UNIT);
+  delay(GATE_MS);
+  pcnt_counter_pause(UNIT);
+  uint32_t elapsed = micros() - t0;
+
+  int16_t count = 0;
+  pcnt_get_counter_value(UNIT, &count);
+
+  uint64_t pulses = (uint64_t)overflowCount * COUNT_LIMIT + count;
+  uint32_t freqHz = (uint32_t)(pulses * 1000000ULL / elapsed);
+  for(auto& client : allClients) {
+    client.send(String(freqHz));
+  }
 }
 
 // #include <Arduino.h>
