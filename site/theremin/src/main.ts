@@ -126,6 +126,13 @@ function createAnimatedOrb(
   };
 }
 
+function mapRange(value: number): number {
+  const min = 164000;
+  const max = 177000;
+
+  const t = Math.max(0, Math.min(1, (value - min) / (max - min)));
+  return 2000 * t ** 2;
+}
 
 
 function init() {
@@ -152,13 +159,15 @@ function init() {
 
     // Connection opened
     socket.addEventListener("message", (event) => {
-        x = Math.trunc(parseInt(event.data)/30)-170
-        oscillator.frequency.value = freq(30+Math.floor(x/120));
+        x = mapRange(parseInt(event.data));
+        console.log(x);
+        oscillator.frequency.value = freq(20+Math.floor(x/120));
         ctx.clearRect(0, 0, canvas.width, canvas.height);
         // ctx.fillRect((x/(4096/canvas.width))-5,y-5,10,10);
         orb.moveTo(x/(4096/canvas.width),y);
     });
 }
+window.addEventListener("keydown", init);
 window.addEventListener("keydown", init);
 window.addEventListener("click", init);
 
