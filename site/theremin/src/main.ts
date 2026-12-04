@@ -5,6 +5,9 @@ const canvas = document.getElementById('canvas') as HTMLCanvasElement;
 const ctx = canvas.getContext('2d') as CanvasRenderingContext2D;
 let x = 0;
 let y = 0;
+let min = -1;
+let max = -1;
+let wsValue = 0;
 // Convert note number to frequency
 function freq(n: number) {
     return Math.pow(Math.pow(2, 1 / 12), n - 49) * 440;
@@ -108,6 +111,7 @@ function createAnimatedOrb(
     currentY += (targetY - currentY) * easing;
     ctx.clearRect(0, 0, canvas.width, canvas.height);
     drawOrb(currentX, currentY);
+    ctx.fillText(wsValue.toString(),0,0)
     frameId = requestAnimationFrame(animate);
   }
 
@@ -127,17 +131,16 @@ function createAnimatedOrb(
 }
 
 function mapRange(value: number): number {
-  const min = 164000;
-  const max = 177000;
 
-  const t = Math.max(0, Math.min(1, (value - min) / (max - min)));
-  return 2000 * t ** 2;
+  const t = (value - min) / (max - min);
+  return canvas.width * t ** 2;
 }
 
 
 function init() {
     window.removeEventListener("keydown", init);
     window.removeEventListener("click", init);
+    window.removeEventListener("touchstart", init);
     const audioCtx = new window.AudioContext();
     const oscillator = audioCtx.createOscillator();
     const gain = audioCtx.createGain();
@@ -150,25 +153,33 @@ function init() {
     body.onmousemove = (e) => {
         // oscillator.frequency.value = freq(Math.floor((note(freq(20)+e.x))));
         // oscillator.frequency.value = freq(20) + e.x;
-        y = e.y;
-        gain.gain.value = (body.clientHeight - y) / body.clientHeight;
+        y = Math.round(e.y);
+        gain.gain.value = ((body.clientHeight - y) / body.clientHeight)*1.5;
         ctx.clearRect(0, 0, canvas.width, canvas.height);
-        orb.moveTo(x/(4096/canvas.width),y);
+        orb.moveTo(x,y);
     };
     const socket = new WebSocket("ws://192.168.4.1:81");
 
     // Connection opened
     socket.addEventListener("message", (event) => {
-        x = mapRange(parseInt(event.data));
+        wsValue = parseInt(event.data);
+        if (min == -1 && wsValue > 100000) {
+            min = wsValue;
+        }
+        if (wsValue > 100000) {
+            max = Math.max(max,wsValue);
+            min = Math.min(min,wsValue);
+        }
+        x = mapRange(wsValue);
         console.log(x);
         oscillator.frequency.value = freq(20+Math.floor(x/120));
         ctx.clearRect(0, 0, canvas.width, canvas.height);
         // ctx.fillRect((x/(4096/canvas.width))-5,y-5,10,10);
-        orb.moveTo(x/(4096/canvas.width),y);
+        orb.moveTo(x,y);
     });
 }
 window.addEventListener("keydown", init);
-window.addEventListener("keydown", init);
+window.addEventListener("touchstart", init);
 window.addEventListener("click", init);
 
 canvas.width = window.innerWidth;
