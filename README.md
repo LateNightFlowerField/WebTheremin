@@ -6,8 +6,6 @@ A digital theremin played using a pitch antenna and a volume antenna. Users conn
 - [ ] ESP32 Makerboard
 - [ ] Volume Antenna
 - [ ] Pitch Antenna
-- [ ] 3d Printed/Lasercut Case
-- [ ] OLED
 #### Stretch
 - [ ] Potentiometers w/ Knobs
 
@@ -17,4 +15,3 @@ A digital theremin played using a pitch antenna and a volume antenna. Users conn
 - [ ] JS Theremin (Using Web Audio API)
 - [ ] HTML Page
 - [ ] Antenna Read + Transmit code
-- [ ] OLED (For displaying QR code to connect to Wi-Fi + Website)
